@@ -168,6 +168,8 @@
                         <configuration>
                             <effort>Max</effort>
                             <threshold>Low</threshold>
+                            <failThreshold>High</failThreshold>
+                            <excludeFilterFile>config/quality/spotbugs-exclude.xml</excludeFilterFile>
                             <xmlOutput>true</xmlOutput>
                             <plugins>
                                 <plugin>
@@ -180,7 +182,7 @@
                         <executions>
                             <execution>
                                 <phase>verify</phase>
-                                <goals><goal>spotbugs</goal></goals>
+                                <goals><goal>check</goal></goals>
                             </execution>
                         </executions>
                     </plugin>
