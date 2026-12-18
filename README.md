@@ -78,3 +78,10 @@ El script construye `biciam:practica5`, ejecuta el contenedor y verifica la sali
 La etapa C del [CI Pipeline](.github/workflows/ci-pipeline.yml) publica la cobertura de JaCoCo y los resultados de los analizadores en SonarQube Cloud. Necesita el secreto `SONAR_TOKEN` y las variables `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY` en GitHub Actions. La integración usa análisis mediante CI, así que el análisis automático de SonarQube Cloud debe estar desactivado.
 
 Los hallazgos confirmados por Dependency-Check se importan como incidencias externas asociadas a `pom.xml`. Los informes originales se conservan en el artefacto `informes-calidad-seguridad`.
+
+## Evidencias del pipeline
+
+| Ejecución | Resultado | Enlace |
+| --- | --- | --- |
+| PR #8 · implementación del pipeline | Las cuatro etapas en verde y el JAR publicado como artefacto | [Ver ejecución](https://github.com/DaniCaDev/lab-dht-bicam-alvarez/actions/runs/50340324517) |
+| PR #9 · fallo de prueba simulado en `ProblemTest` | La etapa A falla y B, C y D no se ejecutan | [Ver ejecución](https://github.com/DaniCaDev/lab-dht-bicam-alvarez/actions/runs/50341441607) |
