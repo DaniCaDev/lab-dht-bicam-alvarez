@@ -72,7 +72,6 @@ public class AcceptMulticase extends AcceptableCandidate {
 		}
 		//Generar un número aleatorio
 		if(((float) OptimizationRandom.nextDouble()) < pAccept){
-			stateCurrent = stateCandidate.clone();
 			//Verificando que la solución candidata domina a alguna de las soluciones
 			accept = dominance.ListDominance(stateCandidate, list);
 		}
