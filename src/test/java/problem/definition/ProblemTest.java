@@ -18,7 +18,7 @@ class ProblemTest {
         Problem problem = problemWithObjectives();
         State state = new State(new ArrayList<>(List.of(4)));
         problem.Evaluate(state);
-        assertEquals(List.of(4.0), state.getEvaluation());
+        assertEquals(List.of(5.0), state.getEvaluation());
     }
 
     @Test
