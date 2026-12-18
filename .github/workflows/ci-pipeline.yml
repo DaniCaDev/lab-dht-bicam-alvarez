@@ -1,0 +1,154 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: "A · Build & Unit Test"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Compila y ejecuta las pruebas JUnit 5
+        run: mvn -B -ntp clean verify
+      - name: Guarda los resultados de las pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pruebas-junit
+          path: target/surefire-reports/
+          if-no-files-found: ignore
+
+  quality-security:
+    name: "B · Quality & Security Analysis"
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Restaura la base de datos de OWASP Dependency-Check
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: dependency-check-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: dependency-check-${{ runner.os }}-
+      - name: JaCoCo, PMD, Checkstyle, SpotBugs y OWASP Dependency-Check
+        run: mvn -B -ntp clean verify -Pquality,dependency-audit
+      - name: Convierte el informe de OWASP para SonarCloud
+        run: python3 scripts/owasp-to-sonar.py target/dependency-check-report.json target/owasp-sonar.json
+      - name: Guarda los informes de calidad y seguridad
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informes-calidad-seguridad
+          path: |
+            target/site/jacoco/
+            target/checkstyle-result.xml
+            target/pmd.xml
+            target/spotbugsXml.xml
+            target/dependency-check-report.*
+          if-no-files-found: ignore
+      - name: Pasa los resultados a la etapa de SonarCloud
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-sonar
+          retention-days: 1
+          path: |
+            target/classes/
+            target/test-classes/
+            target/jacoco.exec
+            target/site/jacoco/jacoco.xml
+            target/surefire-reports/
+            target/checkstyle-result.xml
+            target/pmd.xml
+            target/spotbugsXml.xml
+            target/owasp-sonar.json
+
+  sonarcloud:
+    name: "C · SonarCloud Scan"
+    needs: [build-test, quality-security]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Recupera los resultados de las etapas A y B
+        uses: actions/download-artifact@v4
+        with:
+          name: resultados-sonar
+          path: target
+      - name: Restaura la caché de SonarCloud
+        uses: actions/cache@v4
+        with:
+          path: ~/.sonar/cache
+          key: sonar-${{ runner.os }}
+          restore-keys: sonar-${{ runner.os }}
+      - name: Analiza en SonarCloud y espera al Quality Gate
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+        run: |
+          if [[ -z "$SONAR_TOKEN" || -z "$SONAR_ORGANIZATION" || -z "$SONAR_PROJECT_KEY" ]]; then
+            echo "::error::Faltan SONAR_TOKEN, SONAR_ORGANIZATION o SONAR_PROJECT_KEY en la configuración de GitHub Actions."
+            exit 1
+          fi
+          mvn -B -ntp org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar \
+            "-Dsonar.host.url=https://sonarcloud.io" \
+            "-Dsonar.organization=$SONAR_ORGANIZATION" \
+            "-Dsonar.projectKey=$SONAR_PROJECT_KEY" \
+            "-Dsonar.externalIssuesReportPaths=target/owasp-sonar.json" \
+            "-Dsonar.qualitygate.wait=true" \
+            "-Dsonar.qualitygate.timeout=300"
+
+  package:
+    name: "D · Artefacto .jar"
+    needs: [build-test, quality-security, sonarcloud]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Genera el JAR
+        run: mvn -B -ntp clean package -DskipTests
+      - name: Comprueba que el JAR ejecutable funciona
+        run: |
+          result=$(java -jar target/biciam-1.0.0-SNAPSHOT-demo.jar)
+          echo "$result"
+          test "$result" = "BiCIAM | RandomSearch | x=3 | f(x)=0.0"
+      - name: Publica el JAR como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: biciam-jar
+          path: |
+            target/biciam-1.0.0-SNAPSHOT.jar
+            target/biciam-1.0.0-SNAPSHOT-demo.jar
+          if-no-files-found: error
