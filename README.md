@@ -1,6 +1,10 @@
 # BiCIAM
 
-Práctica 5 de Laboratorio de Desarrollo y Herramientas · Curso 2026–2027
+[![CI Pipeline](https://github.com/DaniCaDev/lab-dht-bicam-alvarez/actions/workflows/ci-pipeline.yml/badge.svg?branch=main)](https://github.com/DaniCaDev/lab-dht-bicam-alvarez/actions/workflows/ci-pipeline.yml)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=DaniCaDev_lab-dht-bicam-alvarez&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=DaniCaDev_lab-dht-bicam-alvarez)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=DaniCaDev_lab-dht-bicam-alvarez&metric=coverage)](https://sonarcloud.io/summary/new_code?id=DaniCaDev_lab-dht-bicam-alvarez)
+
+Prácticas 5 y 6 de Laboratorio de Desarrollo y Herramientas · Curso 2026–2027
 
 BiCIAM es una biblioteca Java de optimización que incluye generadores monoobjetivo y multiobjetivo. La demostración incluida ejecuta `RandomSearch` para minimizar `(x - 3)²` con candidatos enteros de −5 a 5.
 
@@ -36,7 +40,20 @@ mvn clean verify -Pquality,dependency-audit
 | SpotBugs y FindSecBugs | `spotbugsXml.xml` |
 | OWASP Dependency-Check | `dependency-check-report.html`, `.json` y `.sarif` |
 
-El perfil `quality` conserva los avisos de los analizadores para su revisión. El perfil `dependency-audit` consulta NVD y el catálogo KEV de CISA y falla si detecta una vulnerabilidad con CVSS igual o superior a 7. La primera descarga de NVD puede tardar varios minutos.
+El perfil `quality` conserva los avisos de PMD y Checkstyle para su revisión y hace fallar el build si SpotBugs o FindSecBugs encuentran un aviso de prioridad alta. El perfil `dependency-audit` consulta NVD y el catálogo KEV de CISA y falla si detecta una vulnerabilidad con CVSS igual o superior a 7. La primera descarga de NVD puede tardar varios minutos.
+
+## Integración continua
+
+El flujo [CI Pipeline](.github/workflows/ci-pipeline.yml) de GitHub Actions se ejecuta en cada *push* a `main` y en cada *pull request* hacia `main`. Cada etapa solo empieza si las anteriores han terminado bien.
+
+| Etapa | Qué hace | Falla si… |
+| --- | --- | --- |
+| A · Build & Unit Test | `mvn clean verify`: compila y ejecuta las pruebas JUnit 5 | Falla una prueba o no se alcanza la cobertura mínima |
+| B · Quality & Security Analysis | `mvn clean verify -Pquality,dependency-audit`: JaCoCo, PMD, Checkstyle, SpotBugs y OWASP Dependency-Check | SpotBugs encuentra un aviso de prioridad alta u OWASP una vulnerabilidad con CVSS ≥ 7 |
+| C · SonarCloud Scan | Sube a SonarCloud la cobertura de JaCoCo y los informes de la etapa B, y espera al Quality Gate | El Quality Gate no se aprueba |
+| D · Artefacto .jar | Genera los JAR, comprueba que la demostración se ejecuta y los publica como artefacto `biciam-jar` | No se genera el JAR o la demostración no devuelve el resultado esperado |
+
+Los informes de cada ejecución se descargan desde la página de la ejecución en la pestaña **Actions**: `pruebas-junit`, `informes-calidad-seguridad` y `biciam-jar`.
 
 ## Documentación
 
@@ -44,7 +61,7 @@ El perfil `quality` conserva los avisos de los analizadores para su revisión. E
 doxygen Doxyfile
 ```
 
-La documentación se abre en `target/doxygen/html/index.html`. El sitio también se adjunta como artefacto de la ejecución de GitHub Actions.
+La documentación se abre en `target/doxygen/html/index.html`. El flujo [Documentación y Docker](.github/workflows/calidad.yml) la genera en cada *push* a `main` y la adjunta como artefacto `documentacion-biciam`.
 
 ## Docker
 
@@ -58,6 +75,6 @@ El script construye `biciam:practica5`, ejecuta el contenedor y verifica la sali
 
 ## SonarQube Cloud
 
-El flujo [Calidad y despliegue](.github/workflows/calidad.yml) publica JaCoCo y los resultados externos cuando el repositorio está vinculado a SonarQube Cloud. Configura el secreto `SONAR_TOKEN` y las variables `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY` en GitHub Actions. La integración usa análisis mediante CI. En SonarQube Cloud, desactiva el análisis automático si está habilitado y ejecuta el flujo en `main`.
+La etapa C del [CI Pipeline](.github/workflows/ci-pipeline.yml) publica la cobertura de JaCoCo y los resultados de los analizadores en SonarQube Cloud. Necesita el secreto `SONAR_TOKEN` y las variables `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY` en GitHub Actions. La integración usa análisis mediante CI, así que el análisis automático de SonarQube Cloud debe estar desactivado.
 
-Los hallazgos confirmados por Dependency-Check se importan como incidencias externas asociadas a `pom.xml`. Los informes originales se conservan en el artefacto `informes-biciam`.
+Los hallazgos confirmados por Dependency-Check se importan como incidencias externas asociadas a `pom.xml`. Los informes originales se conservan en el artefacto `informes-calidad-seguridad`.
