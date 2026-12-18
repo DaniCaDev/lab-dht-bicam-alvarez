@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter
+        xmlns="https://github.com/spotbugs/filter/3.0.0"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/3.1.0/spotbugs/etc/findbugsfilter.xsd">
+    <!--
+        Parámetros públicos de configuración de los generadores de BiCIAM.
+        Ningún código del proyecto les asigna valor: los fija el programa que usa la biblioteca
+        antes de ejecutar la búsqueda (por ejemplo, GeneticAlgorithm.PC = 0.9). Si fueran final,
+        los algoritmos dejarían de poder configurarse.
+    -->
+    <Match>
+        <Bug pattern="MS_SHOULD_BE_FINAL"/>
+        <Or>
+            <And>
+                <Class name="metaheuristics.generators.GeneticAlgorithm"/>
+                <Or>
+                    <Field name="PC"/>
+                    <Field name="PM"/>
+                    <Field name="crossoverType"/>
+                    <Field name="mutationType"/>
+                    <Field name="replaceType"/>
+                    <Field name="selectionType"/>
+                </Or>
+            </And>
+            <And>
+                <Class name="metaheuristics.generators.EvolutionStrategies"/>
+                <Or>
+                    <Field name="PM"/>
+                    <Field name="mutationType"/>
+                    <Field name="replaceType"/>
+                    <Field name="selectionType"/>
+                </Or>
+            </And>
+            <And>
+                <Class name="metaheuristics.generators.DistributionEstimationAlgorithm"/>
+                <Or>
+                    <Field name="replaceType"/>
+                    <Field name="selectionType"/>
+                </Or>
+            </And>
+            <And>
+                <Or>
+                    <Class name="metaheuristics.generators.SimulatedAnnealing"/>
+                    <Class name="metaheuristics.generators.MultiCaseSimulatedAnnealing"/>
+                </Or>
+                <Field name="alpha"/>
+            </And>
+        </Or>
+    </Match>
+    <!--
+        Listas de estado compartido entre generadores. Forman parte de la API pública de la
+        biblioteca y otras clases las usan directamente (TabuSearch, MultiobjectiveTabuSearch y
+        Strategy), así que cambiar su declaración obligaría a modificar esas clases.
+    -->
+    <Match>
+        <Bug pattern="MS_SHOULD_BE_FINAL"/>
+        <Or>
+            <And>
+                <Class name="evolutionary_algorithms.complement.AIOMutation"/>
+                <Field name="path"/>
+            </And>
+            <And>
+                <Class name="local_search.complement.TabuSolutions"/>
+                <Field name="listTabu"/>
+            </And>
+            <And>
+                <Class name="metaheuristics.generators.DistributionEstimationAlgorithm"/>
+                <Field name="sonList"/>
+            </And>
+            <And>
+                <Class name="metaheuristics.generators.MultiGenerator"/>
+                <Field name="listStateReference"/>
+            </And>
+        </Or>
+    </Match>
+</FindBugsFilter>
